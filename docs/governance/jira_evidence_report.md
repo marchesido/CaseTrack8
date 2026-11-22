@@ -69,9 +69,10 @@ Abaixo está o registro consolidado de **Epics**, **Histórias (User Stories)**,
 | `SCRUM-45` | `SCRUM-29` | Criar decorators `@Cacheable` e `@InvalidateCache` com hash SHA-256 de query params | Douglas Marchesi | 3 SP | `Concluído` | `677796b` |
 | `SCRUM-46` | `SCRUM-30` | Implementar `ProductionAggregate`, `ProductionPeriod`, `ProductionStageVO` e `ProductionMapper` | Douglas Marchesi | 5 SP | `Concluído` | `da0621b` |
 | `SCRUM-47` | `SCRUM-29` | Criar entidade `EventAuditLog` e consumidor `EventsSubscriber` escutando `casetrack:events` | Douglas Marchesi | 3 SP | `Concluído` | `677796b` |
-| `SCRUM-48` | `SCRUM-30` | Implementar suíte de testes unitários Jest para Redis, CacheInterceptor, Aggregate e ReservationPolicy | Douglas Marchesi | 5 SP | `Em análise` | `e162123` |
-| `SCRUM-49` | `SCRUM-31` | Elaborar diagramas C4, Context Map DDD, ADRs 001-003, Quality Scenarios e OpenAPI 3.0 | Douglas Marchesi | 5 SP | `Em andamento` | `6dd9198`..`9f664bb` |
-| `SCRUM-50` | `SCRUM-31` | Configurar pipeline `.github/workflows/ci-cd.yml` e Runbook operacional de incidentes | Douglas Marchesi | 3 SP | `A fazer` | `56df6ba`..`0227d47` |
+| `SCRUM-48` | `SCRUM-30` | Implementar suíte de testes unitários Jest para Redis, CacheInterceptor, Aggregate e ReservationPolicy | Douglas Marchesi | 5 SP | `Concluído` | `e162123` |
+| `SCRUM-49` | `SCRUM-31` | Elaborar diagramas C4, Context Map DDD, ADRs 001-003, Quality Scenarios e OpenAPI 3.0 | Douglas Marchesi | 5 SP | `Concluído` | `6dd9198`..`9f664bb` |
+| `SCRUM-50` | `SCRUM-31` | Configurar pipeline `.github/workflows/ci-cd.yml` e Runbook operacional de incidentes | Douglas Marchesi | 3 SP | `Concluído` | `56df6ba`..`0227d47` |
+| `SCRUM-51` | `SCRUM-31` | Ajustar contraste do Modo Escuro nas telas de Acervo/Produções e corrigir upload multipart de avarias na Web | Douglas Marchesi | 3 SP | `Em andamento` | *(atual)* |
 
 ---
 
@@ -79,9 +80,9 @@ Abaixo está o registro consolidado de **Epics**, **Histórias (User Stories)**,
 
 | Etapa / Coluna do Quadro | Quantidade de Cartões na Sprint | Issues |
 | :--- | :---: | :--- |
-| **A fazer** | 1 | `SCRUM-50` |
-| **Em andamento** | 1 | `SCRUM-49` |
-| **Em análise** | 1 | `SCRUM-48` |
-| **Concluído** | 16 | `SCRUM-32` a `SCRUM-47` |
-| **Epics no Cronograma** | 4 | `SCRUM-28` a `SCRUM-31` |
-| **Total no Projeto Jira** | **23 Issues** | **`SCRUM-28` a `SCRUM-50`** |
+| **A fazer** | 0 | - |
+| **Em andamento** | 1 | `SCRUM-51` |
+| **Em análise** | 0 | - |
+| **Concluído** | 19 | `SCRUM-32` a `SCRUM-50` |
+| **Epics no Cronograma** | 4 | `SCRUM-28` a `SCRUM-31` (`Concluído`) |
+| **Total no Projeto Jira** | **24 Issues** | **`SCRUM-28` a `SCRUM-51`** |
