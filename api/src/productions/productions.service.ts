@@ -123,12 +123,32 @@ export class ProductionsService {
         production,
       );
 
+      // 1.1. Resolver funcionários responsáveis pela produção (1 ou mais)
+      const productionResponsibleUsers: User[] = [];
+      if (dto.responsibleUserIds && dto.responsibleUserIds.length > 0) {
+        const uniqueRespIds = Array.from(new Set(dto.responsibleUserIds));
+        for (const uid of uniqueRespIds) {
+          const u = await queryRunner.manager.findOne(User, {
+            where: { id: uid },
+          });
+          if (u) {
+            productionResponsibleUsers.push(u);
+          }
+        }
+        savedProduction.responsibleUsers = productionResponsibleUsers;
+        await queryRunner.manager.save(Production, savedProduction);
+      }
+
       // 2. Resolver responsáveis das etapas se fornecidos
+      const defaultCaptureUserId =
+        dto.assignees?.captureResponsibleUserId ||
+        productionResponsibleUsers[0]?.id;
+
       const stagesConfig = [
         {
           type: ProductionStageType.CAPTACAO,
           order: 1,
-          userId: dto.assignees?.captureResponsibleUserId,
+          userId: defaultCaptureUserId,
         },
         {
           type: ProductionStageType.EDICAO,
@@ -179,6 +199,10 @@ export class ProductionsService {
               equipment,
               movementStatus: MovementStatus.PENDING_CHECKOUT,
               isActive: true,
+              responsibleUsers:
+                productionResponsibleUsers.length > 0
+                  ? productionResponsibleUsers
+                  : undefined,
             });
             await queryRunner.manager.save(ProductionEquipment, prodEq);
           }
@@ -307,15 +331,25 @@ export class ProductionsService {
       .createQueryBuilder('production')
       .leftJoinAndSelect('production.stages', 'stage')
       .leftJoinAndSelect('stage.responsibleUser', 'responsibleUser')
+      .leftJoinAndSelect('production.responsibleUsers', 'prodResponsibleUsers')
       .leftJoinAndSelect('production.productionEquipments', 'prodEq')
       .leftJoinAndSelect('prodEq.equipment', 'equipment')
+      .leftJoinAndSelect('prodEq.responsibleUsers', 'eqResponsibleUsers')
       .orderBy('production.scheduledAt', 'ASC')
       .addOrderBy('stage.order', 'ASC');
 
-    // Se freelancer, exibe apenas produções em que ele é responsável por alguma etapa
+    // Se freelancer, exibe apenas produções em que ele é responsável por alguma etapa, pela produção ou por algum equipamento
     if (user && user.role === UserRole.FREELANCER) {
       qb.andWhere(
-        'EXISTS (SELECT 1 FROM production_stages ps WHERE ps.production_id = production.id AND ps.responsible_user_id = :userId)',
+        `(
+          EXISTS (SELECT 1 FROM production_stages ps WHERE ps.production_id = production.id AND ps.responsible_user_id = :userId)
+          OR EXISTS (SELECT 1 FROM production_responsible_users pru WHERE pru.production_id = production.id AND pru.user_id = :userId)
+          OR EXISTS (
+            SELECT 1 FROM production_equipment_responsible_users peru
+            INNER JOIN production_equipments pe ON pe.id = peru.production_equipment_id
+            WHERE pe.production_id = production.id AND peru.user_id = :userId
+          )
+        )`,
         { userId: user.id },
       );
     }
@@ -350,11 +384,14 @@ export class ProductionsService {
       relations: [
         'stages',
         'stages.responsibleUser',
+        'responsibleUsers',
         'productionEquipments',
         'productionEquipments.equipment',
+        'productionEquipments.responsibleUsers',
         'productionEquipments.movements',
         'productionEquipments.movements.operator',
         'productionEquipments.movements.damage',
+        'productionEquipments.movements.responsibleUsers',
       ],
       order: {
         stages: {
@@ -369,10 +406,16 @@ export class ProductionsService {
 
     // Se freelancer, valida se tem acesso
     if (user && user.role === UserRole.FREELANCER) {
-      const isAssigned = production.stages?.some(
+      const isAssignedStage = production.stages?.some(
         (s) => s.responsibleUser?.id === user.id,
       );
-      if (!isAssigned) {
+      const isAssignedProduction = production.responsibleUsers?.some(
+        (u) => u.id === user.id,
+      );
+      const isAssignedEquipment = production.productionEquipments?.some((pe) =>
+        pe.responsibleUsers?.some((u) => u.id === user.id),
+      );
+      if (!isAssignedStage && !isAssignedProduction && !isAssignedEquipment) {
         throw new ForbiddenException(
           'Você não tem permissão para acessar esta produção',
         );
@@ -462,6 +505,33 @@ export class ProductionsService {
       }
     }
 
+    // Atualização dos funcionários responsáveis pela produção
+    if (dto.responsibleUserIds !== undefined) {
+      const uniqueRespIds = Array.from(new Set(dto.responsibleUserIds));
+      const newRespUsers: User[] = [];
+      for (const uid of uniqueRespIds) {
+        const u = await this.userRepo.findOne({ where: { id: uid } });
+        if (u) {
+          newRespUsers.push(u);
+        }
+      }
+      production.responsibleUsers = newRespUsers;
+
+      // Propaga os responsáveis para os equipamentos ainda pendentes de checkout que não possuem responsável próprio
+      if (production.productionEquipments && newRespUsers.length > 0) {
+        for (const pe of production.productionEquipments) {
+          if (
+            pe.isActive &&
+            pe.movementStatus === MovementStatus.PENDING_CHECKOUT &&
+            (!pe.responsibleUsers || pe.responsibleUsers.length === 0)
+          ) {
+            pe.responsibleUsers = newRespUsers;
+            await this.prodEquipmentRepo.save(pe);
+          }
+        }
+      }
+    }
+
     await this.productionRepo.save(production);
     return this.findOne(id);
   }
@@ -498,7 +568,7 @@ export class ProductionsService {
       .orderBy('production.scheduledAt', 'ASC')
       .getMany();
 
-    // 2. Devoluções pendentes: equipamentos CHECKED_OUT ativos em produções onde o usuário é responsável pela CAPTACAO
+    // 2. Devoluções pendentes: equipamentos CHECKED_OUT ativos em produções onde o usuário é responsável pela CAPTACAO, pela produção ou pelo equipamento
     const pendingReturns = await this.prodEquipmentRepo
       .createQueryBuilder('prodEq')
       .innerJoinAndSelect('prodEq.production', 'production')
@@ -506,7 +576,7 @@ export class ProductionsService {
       .innerJoin(
         'production.stages',
         'stage',
-        'stage.type = :captureType AND stage.responsible_user_id = :userId',
+        '(stage.type = :captureType AND (stage.responsible_user_id = :userId OR EXISTS (SELECT 1 FROM production_equipment_responsible_users peru WHERE peru.production_equipment_id = prodEq.id AND peru.user_id = :userId) OR EXISTS (SELECT 1 FROM production_responsible_users pru WHERE pru.production_id = production.id AND pru.user_id = :userId)))',
         { captureType: ProductionStageType.CAPTACAO, userId },
       )
       .where('prodEq.movementStatus = :checkedOut', {
@@ -536,7 +606,7 @@ export class ProductionsService {
   ): Promise<ProductionEquipment> {
     const prodEquipment = await this.prodEquipmentRepo.findOne({
       where: { id: peId },
-      relations: ['production', 'equipment'],
+      relations: ['production', 'equipment', 'responsibleUsers'],
     });
 
     if (!prodEquipment) {
@@ -582,12 +652,17 @@ export class ProductionsService {
         dto.reason || 'Equipamento avariado substituído pelo gestor';
       await queryRunner.manager.save(ProductionEquipment, prodEquipment);
 
-      // 2. Cria o novo registro ativo
+      // 2. Cria o novo registro ativo herdando os responsáveis do item substituído
       const replacement = this.prodEquipmentRepo.create({
         production: prodEquipment.production,
         equipment: newEquipment,
         isActive: true,
         movementStatus: MovementStatus.PENDING_CHECKOUT,
+        responsibleUsers:
+          prodEquipment.responsibleUsers &&
+          prodEquipment.responsibleUsers.length > 0
+            ? prodEquipment.responsibleUsers
+            : undefined,
       });
       const savedReplacement = await queryRunner.manager.save(
         ProductionEquipment,

@@ -57,7 +57,12 @@ export class EquipmentMovementsService {
   ) {
     const prodEquipment = await this.prodEquipmentRepo.findOne({
       where: { id: peId },
-      relations: ['production', 'equipment'],
+      relations: [
+        'production',
+        'production.responsibleUsers',
+        'equipment',
+        'responsibleUsers',
+      ],
     });
 
     if (!prodEquipment) {
@@ -149,6 +154,39 @@ export class EquipmentMovementsService {
     }
 
     // Cenário Normal: Checkout OK
+    // Resolve os funcionários responsáveis pelo equipamento (1 ou mais)
+    let responsibleUsers: User[] = [];
+    if (dto.responsibleUserIds && dto.responsibleUserIds.length > 0) {
+      const uniqueIds = Array.from(new Set(dto.responsibleUserIds));
+      for (const uid of uniqueIds) {
+        const u = await this.userRepo.findOne({ where: { id: uid } });
+        if (!u) {
+          throw new BadRequestException(
+            `Funcionário responsável com ID ${uid} não encontrado`,
+          );
+        }
+        responsibleUsers.push(u);
+      }
+    } else if (
+      prodEquipment.responsibleUsers &&
+      prodEquipment.responsibleUsers.length > 0
+    ) {
+      responsibleUsers = prodEquipment.responsibleUsers;
+    } else if (
+      prodEquipment.production?.responsibleUsers &&
+      prodEquipment.production.responsibleUsers.length > 0
+    ) {
+      responsibleUsers = prodEquipment.production.responsibleUsers;
+    } else {
+      responsibleUsers = [operator];
+    }
+
+    if (responsibleUsers.length === 0) {
+      throw new BadRequestException(
+        'É necessário que ao menos 1 funcionário fique responsável pelo equipamento no checkout',
+      );
+    }
+
     const movement = this.movementRepo.create({
       type: EquipmentMovementType.CHECKOUT,
       condition: EquipmentCondition.OK,
@@ -156,10 +194,12 @@ export class EquipmentMovementsService {
       productionEquipment: prodEquipment,
       operator,
       damage: null,
+      responsibleUsers,
     });
     await this.movementRepo.save(movement);
 
     prodEquipment.movementStatus = MovementStatus.CHECKED_OUT;
+    prodEquipment.responsibleUsers = responsibleUsers;
     await this.prodEquipmentRepo.save(prodEquipment);
 
     equipment.status = EquipmentStatus.EM_USO;

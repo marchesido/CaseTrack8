@@ -1,4 +1,5 @@
 import {
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -117,4 +118,20 @@ export class CreateProductionDto {
   @ValidateNested()
   @Type(() => ProductionStageAssigneesDto)
   assignees?: ProductionStageAssigneesDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Lista de IDs dos funcionários (1 ou mais) responsáveis pela produção e equipamentos',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray({ message: 'responsibleUserIds deve ser uma lista de IDs' })
+  @ArrayMinSize(1, {
+    message: 'Selecione ao menos 1 funcionário responsável pela produção',
+  })
+  @IsUUID('4', {
+    each: true,
+    message: 'Cada funcionário responsável deve ser um UUID válido',
+  })
+  responsibleUserIds?: string[];
 }

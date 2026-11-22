@@ -39,16 +39,56 @@ export class ProductionStagesService {
   ): Promise<ProductionStage> {
     const stage = await this.stageRepo.findOne({
       where: { id: stageId },
-      relations: ['production', 'responsibleUser'],
+      relations: [
+        'production',
+        'production.responsibleUsers',
+        'production.productionEquipments',
+        'production.productionEquipments.responsibleUsers',
+        'responsibleUser',
+      ],
     });
 
     if (!stage || stage.production?.id !== productionId) {
       throw new NotFoundException('Etapa não encontrada nesta produção');
     }
 
-    if (user.role !== UserRole.ADMIN && stage.responsibleUser?.id !== user.id) {
+    const isResponsibleForProduction =
+      stage.production?.responsibleUsers?.some((u) => u.id === user.id);
+
+    if (
+      user.role !== UserRole.ADMIN &&
+      stage.responsibleUser?.id !== user.id &&
+      !isResponsibleForProduction
+    ) {
       throw new ForbiddenException(
         'Apenas o responsável pela etapa ou um administrador pode iniciá-la',
+      );
+    }
+
+    // Validação ao iniciar a produção / etapa de Captação: garantir que exista ao menos 1 funcionário responsável
+    const hasProductionResponsibles =
+      (stage.production?.responsibleUsers?.length || 0) > 0;
+    const hasStageResponsible = !!stage.responsibleUser;
+    const activeEquipments = (
+      stage.production?.productionEquipments || []
+    ).filter((pe) => pe.isActive);
+    const allCheckedOutHaveResponsibles = activeEquipments
+      .filter((pe) => pe.movementStatus === MovementStatus.CHECKED_OUT)
+      .every((pe) => (pe.responsibleUsers?.length || 0) > 0);
+
+    if (
+      !hasProductionResponsibles &&
+      !hasStageResponsible &&
+      activeEquipments.length > 0 &&
+      !activeEquipments.every((pe) => (pe.responsibleUsers?.length || 0) > 0)
+    ) {
+      throw new UnprocessableEntityException(
+        'Para iniciar a produção, ao menos 1 funcionário deve estar vinculado como responsável pelos equipamentos.',
+      );
+    }
+    if (!allCheckedOutHaveResponsibles) {
+      throw new UnprocessableEntityException(
+        'Existem equipamentos retirados (checkout) sem funcionário responsável vinculado.',
       );
     }
 
@@ -85,8 +125,10 @@ export class ProductionStagesService {
       where: { id: stageId },
       relations: [
         'production',
+        'production.responsibleUsers',
         'production.productionEquipments',
         'production.productionEquipments.equipment',
+        'production.productionEquipments.responsibleUsers',
         'responsibleUser',
       ],
     });
@@ -95,8 +137,15 @@ export class ProductionStagesService {
       throw new NotFoundException('Etapa não encontrada nesta produção');
     }
 
+    const isResponsibleForProduction =
+      stage.production?.responsibleUsers?.some((u) => u.id === user.id);
+
     // Validação de permissão
-    if (user.role !== UserRole.ADMIN && stage.responsibleUser?.id !== user.id) {
+    if (
+      user.role !== UserRole.ADMIN &&
+      stage.responsibleUser?.id !== user.id &&
+      !isResponsibleForProduction
+    ) {
       throw new ForbiddenException(
         'Apenas o responsável pela etapa ou um administrador pode concluí-la',
       );
@@ -110,7 +159,7 @@ export class ProductionStagesService {
       };
     }
 
-    // Regra B9 & B13: Bloqueio da conclusão de Captação caso equipamentos ativos não tenham sido retirados
+    // Regra B9 & B13: Bloqueio da conclusão de Captação caso equipamentos ativos não tenham sido retirados ou não possuam funcionários responsáveis
     if (stage.type === ProductionStageType.CAPTACAO) {
       const activeEquipments = (
         stage.production.productionEquipments || []
@@ -125,6 +174,18 @@ export class ProductionStagesService {
       if (hasUncheckedEquipment) {
         throw new UnprocessableEntityException(
           'Todos os equipamentos ativos/substitutos devem ser retirados antes de concluir a captação',
+        );
+      }
+
+      const hasEquipmentWithoutResponsible = activeEquipments.some(
+        (pe) =>
+          pe.responsibleUsers !== undefined &&
+          pe.responsibleUsers.length === 0,
+      );
+
+      if (hasEquipmentWithoutResponsible) {
+        throw new UnprocessableEntityException(
+          'Todos os equipamentos retirados devem ter ao menos 1 funcionário responsável vinculado',
         );
       }
     }

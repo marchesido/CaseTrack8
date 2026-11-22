@@ -31,8 +31,7 @@ export class UsersController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @UseGuards(JwtAuthGuard)
   findAll(@Query('skip') skip?: string, @Query('take') take?: string) {
     return this.usersService.findAll(
       skip ? +skip : undefined,

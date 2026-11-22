@@ -3,6 +3,8 @@ import {
   CreateDateColumn,
   Entity,
   JoinColumn,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -58,6 +60,14 @@ export class EquipmentMovement {
   @ManyToOne(() => Damage, { nullable: true, eager: true })
   @JoinColumn({ name: 'damage_id' })
   damage: Damage | null;
+
+  @ManyToMany(() => User, { eager: true })
+  @JoinTable({
+    name: 'equipment_movement_responsible_users',
+    joinColumn: { name: 'equipment_movement_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'user_id', referencedColumnName: 'id' },
+  })
+  responsibleUsers: User[];
 
   @CreateDateColumn()
   createdAt: Date;

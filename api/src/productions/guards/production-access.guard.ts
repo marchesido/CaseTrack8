@@ -37,19 +37,31 @@ export class ProductionAccessGuard implements CanActivate {
 
     const production = await this.productionRepo.findOne({
       where: { id: productionId },
-      relations: ['stages', 'stages.responsibleUser'],
+      relations: [
+        'stages',
+        'stages.responsibleUser',
+        'responsibleUsers',
+        'productionEquipments',
+        'productionEquipments.responsibleUsers',
+      ],
     });
 
     if (!production) {
       throw new NotFoundException(`Produção não encontrada`);
     }
 
-    // Freelancer só pode acessar se for responsável por pelo menos uma etapa
-    const hasAccess = production.stages?.some(
+    // Freelancer só pode acessar se for responsável por pelo menos uma etapa, pela produção ou por algum equipamento
+    const hasStageAccess = production.stages?.some(
       (stage) => stage.responsibleUser?.id === user.id,
     );
+    const hasProductionAccess = production.responsibleUsers?.some(
+      (u) => u.id === user.id,
+    );
+    const hasEquipmentAccess = production.productionEquipments?.some((pe) =>
+      pe.responsibleUsers?.some((u) => u.id === user.id),
+    );
 
-    if (!hasAccess) {
+    if (!hasStageAccess && !hasProductionAccess && !hasEquipmentAccess) {
       throw new ForbiddenException(
         'Você não tem permissão para acessar esta produção',
       );

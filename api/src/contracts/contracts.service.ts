@@ -39,8 +39,10 @@ export class ContractsService {
       relations: [
         'stages',
         'stages.responsibleUser',
+        'responsibleUsers',
         'productionEquipments',
         'productionEquipments.equipment',
+        'productionEquipments.responsibleUsers',
       ],
     });
 
@@ -293,10 +295,16 @@ export class ContractsService {
           let currentY = startY + 20;
           equipments.forEach((pe) => {
             const eq = pe.equipment || {};
+            const respNames = (pe.responsibleUsers || [])
+              .map((u) => u.name)
+              .join(', ');
+            const eqLabel = respNames
+              ? `${eq.name || 'Equipamento'} (Resp: ${respNames})`
+              : `${eq.name || 'Equipamento'}`;
             doc
               .fillColor('#334155')
               .fontSize(9)
-              .text(`${eq.name || 'Equipamento'}`, 55, currentY, { width: 220 })
+              .text(eqLabel, 55, currentY, { width: 220 })
               .text(`${eq.serialNumber || 'N/A'}`, 280, currentY, {
                 width: 120,
               })

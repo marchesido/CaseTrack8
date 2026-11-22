@@ -1,9 +1,12 @@
 import {
+  ArrayMinSize,
+  IsArray,
   IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -41,4 +44,21 @@ export class CheckoutEquipmentDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Lista de IDs dos funcionários (1 ou mais) responsáveis pelo equipamento retirado',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray({ message: 'responsibleUserIds deve ser uma lista de IDs' })
+  @ArrayMinSize(1, {
+    message:
+      'Ao menos 1 funcionário deve ser responsável pelo equipamento no checkout',
+  })
+  @IsUUID('4', {
+    each: true,
+    message: 'Cada funcionário responsável deve ser um UUID válido',
+  })
+  responsibleUserIds?: string[];
 }

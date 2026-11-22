@@ -3,6 +3,8 @@ import {
   CreateDateColumn,
   Entity,
   JoinColumn,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -11,6 +13,7 @@ import {
 import { Production } from './production.entity';
 import { Equipment } from '../../equipments/entities/equipment.entity';
 import { EquipmentMovement } from './equipment-movement.entity';
+import { User } from '../../users/entities/user.entity';
 
 export enum MovementStatus {
   PENDING_CHECKOUT = 'PENDING_CHECKOUT',
@@ -70,6 +73,14 @@ export class ProductionEquipment {
     },
   )
   movements: EquipmentMovement[];
+
+  @ManyToMany(() => User, { eager: true })
+  @JoinTable({
+    name: 'production_equipment_responsible_users',
+    joinColumn: { name: 'production_equipment_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'user_id', referencedColumnName: 'id' },
+  })
+  responsibleUsers: User[];
 
   @CreateDateColumn()
   createdAt: Date;

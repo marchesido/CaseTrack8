@@ -172,8 +172,39 @@ describe('EquipmentMovementsService', () => {
         expect.objectContaining({
           type: EquipmentMovementType.CHECKOUT,
           condition: EquipmentCondition.OK,
+          responsibleUsers: [{ id: 'user-1' }],
         }),
       );
+    });
+
+    it('should assign multiple responsible employees when responsibleUserIds are provided on checkout', async () => {
+      const mockEq = { id: 'eq-1', status: EquipmentStatus.DISPONIVEL };
+      const mockPe = {
+        id: 'pe-1',
+        production: { id: 'prod-1' },
+        equipment: mockEq,
+        movementStatus: MovementStatus.PENDING_CHECKOUT,
+      };
+      prodEquipmentRepo.findOne.mockResolvedValue(mockPe as any);
+      userRepo.findOne.mockImplementation(({ where }: any) =>
+        Promise.resolve({ id: where.id, name: `Func ${where.id}` } as any),
+      );
+
+      const result = await service.checkout(
+        'prod-1',
+        'pe-1',
+        {
+          condition: EquipmentCondition.OK,
+          responsibleUserIds: ['func-1', 'func-2'],
+        },
+        { id: 'user-1' },
+      );
+
+      expect(result.productionEquipment.responsibleUsers).toHaveLength(2);
+      expect(result.productionEquipment.responsibleUsers.map((u) => u.id)).toEqual([
+        'func-1',
+        'func-2',
+      ]);
     });
   });
 

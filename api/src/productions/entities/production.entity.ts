@@ -3,12 +3,15 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinTable,
+  ManyToMany,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { ProductionStage } from './production-stage.entity';
 import { ProductionEquipment } from './production-equipment.entity';
+import { User } from '../../users/entities/user.entity';
 
 export enum ProductionStatus {
   SCHEDULED = 'SCHEDULED',
@@ -114,6 +117,14 @@ export class Production {
     cascade: true,
   })
   productionEquipments: ProductionEquipment[];
+
+  @ManyToMany(() => User, { eager: true })
+  @JoinTable({
+    name: 'production_responsible_users',
+    joinColumn: { name: 'production_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'user_id', referencedColumnName: 'id' },
+  })
+  responsibleUsers: User[];
 
   @CreateDateColumn()
   createdAt: Date;
