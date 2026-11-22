@@ -97,7 +97,7 @@ export const productionService = {
    * Realiza checkout (retirada) ou reprovação de inspeção
    * @param {string} productionId
    * @param {string} peId - ID do ProductionEquipment
-   * @param {{ condition: 'OK' | 'DAMAGED', damageId?: string, notes?: string }} data
+   * @param {{ condition: 'OK' | 'DAMAGED', damageId?: string, notes?: string, responsibleUserIds?: string[] }} data
    */
   async checkoutEquipment(productionId, peId, data) {
     const response = await api.post(`/productions/${productionId}/equipments/${peId}/checkout`, data);

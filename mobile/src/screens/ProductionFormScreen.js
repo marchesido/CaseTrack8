@@ -16,6 +16,7 @@ import CustomInput from '../components/CustomInput';
 import CustomButton from '../components/CustomButton';
 import productionService from '../services/productionService';
 import equipmentService from '../services/equipmentService';
+import userService from '../services/userService';
 import showAlert from '../utils/alert';
 import { useTheme } from '../contexts/ThemeContext';
 import { COLORS, RADIUS, SPACING } from '../utils/theme';
@@ -59,8 +60,32 @@ export default function ProductionFormScreen({ navigation }) {
   const [selectedEquipmentIds, setSelectedEquipmentIds] = useState([]);
   const [equipmentSearch, setEquipmentSearch] = useState('');
 
+  // Seleção de funcionários responsáveis (1 ou mais)
+  const [users, setUsers] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(true);
+  const [selectedResponsibleIds, setSelectedResponsibleIds] = useState([]);
+  const [userSearch, setUserSearch] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+
+  // Busca lista de funcionários / usuários
+  useEffect(() => {
+    async function fetchUsers() {
+      setLoadingUsers(true);
+      try {
+        const data = await userService.list();
+        const list = Array.isArray(data) ? data : [];
+        setUsers(list);
+      } catch (err) {
+        showAlert('Aviso', 'Não foi possível carregar a lista de funcionários.');
+      } finally {
+        setLoadingUsers(false);
+      }
+    }
+
+    fetchUsers();
+  }, []);
 
   // Busca lista de equipamentos disponíveis no acervo
   useEffect(() => {
@@ -88,6 +113,30 @@ export default function ProductionFormScreen({ navigation }) {
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
+
+  // Alterna seleção de um funcionário responsável
+  const toggleResponsibleSelection = (id) => {
+    setSelectedResponsibleIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id];
+      if (next.length > 0 && errors.responsibles) {
+        setErrors((e) => ({ ...e, responsibles: null }));
+      }
+      return next;
+    });
+  };
+
+  // Filtra funcionários por termo de busca
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        (u.name && u.name.toLowerCase().includes(q)) ||
+        (u.email && u.email.toLowerCase().includes(q)),
+    );
+  }, [users, userSearch]);
 
   // Filtra equipamentos por termo de busca
   const filteredEquipments = useMemo(() => {
@@ -128,6 +177,11 @@ export default function ProductionFormScreen({ navigation }) {
       newErrors.date = 'Data inválida. Use o formato AAAA-MM-DD (ex: 2026-09-15).';
     }
 
+    if (selectedResponsibleIds.length === 0) {
+      newErrors.responsibles =
+        'Selecione ao menos 1 funcionário responsável pelos equipamentos da produção.';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -151,13 +205,17 @@ export default function ProductionFormScreen({ navigation }) {
         scheduledEndAt,
         isAllDay,
         equipmentIds: selectedEquipmentIds.length > 0 ? selectedEquipmentIds : undefined,
+        responsibleUserIds: selectedResponsibleIds,
+        assignees: {
+          captureResponsibleUserId: selectedResponsibleIds[0],
+        },
       };
 
       const created = await productionService.create(payload);
 
       showAlert(
         'Produção Criada com Sucesso! 🎬',
-        `A produção "${title}" foi criada com as 4 etapas automáticas (Captação, Edição, Backup, Upload) e ${selectedEquipmentIds.length} equipamentos vinculados.`,
+        `A produção "${title}" foi criada com as 4 etapas automáticas, ${selectedResponsibleIds.length} funcionário(s) responsável(is) e ${selectedEquipmentIds.length} equipamento(s) vinculado(s).`,
         [
           {
             text: 'Ver Detalhes',
@@ -307,6 +365,104 @@ export default function ProductionFormScreen({ navigation }) {
               />
             </View>
           </View>
+        </Card>
+
+        {/* Seletor de Funcionários Responsáveis (1 ou mais) */}
+        <Card style={styles.card}>
+          <View style={styles.eqHeaderRow}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={[styles.sectionHeader, { color: colors.textPrimary }]}>
+                Funcionários Responsáveis *
+              </Text>
+              <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
+                Selecione 1 ou mais funcionários responsáveis pela retirada e equipamentos
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.selectedCountBadge,
+                isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' },
+              ]}
+            >
+              <Text style={[styles.selectedCountText, isDark && { color: '#93C5FD' }]}>
+                {selectedResponsibleIds.length} selecionado(s)
+              </Text>
+            </View>
+          </View>
+
+          {errors.responsibles ? (
+            <Text style={styles.errorBannerText}>⚠️ {errors.responsibles}</Text>
+          ) : null}
+
+          <View
+            style={[
+              styles.searchBar,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+            ]}
+          >
+            <Text style={styles.searchIcon}>🔍</Text>
+            <TextInput
+              style={[styles.searchInput, { color: colors.textPrimary }]}
+              placeholder="Filtrar funcionário por nome ou e-mail..."
+              placeholderTextColor={colors.textMuted}
+              value={userSearch}
+              onChangeText={setUserSearch}
+            />
+            {userSearch !== '' && (
+              <TouchableOpacity onPress={() => setUserSearch('')}>
+                <Text style={[styles.clearBtnText, { color: colors.textSecondary }]}>✕</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {loadingUsers ? (
+            <View style={styles.loadingEquipments}>
+              <ActivityIndicator size="small" color={COLORS.brand.primary} />
+              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                Carregando funcionários...
+              </Text>
+            </View>
+          ) : filteredUsers.length === 0 ? (
+            <Text style={[styles.noEquipmentsText, { color: colors.textSecondary }]}>
+              {userSearch
+                ? 'Nenhum funcionário corresponde à busca.'
+                : 'Não há funcionários cadastrados.'}
+            </Text>
+          ) : (
+            <View style={styles.equipmentsList}>
+              {filteredUsers.map((u) => {
+                const isSelected = selectedResponsibleIds.includes(u.id);
+                return (
+                  <TouchableOpacity
+                    key={u.id}
+                    style={[
+                      styles.equipmentRow,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      isSelected && [
+                        styles.equipmentRowSelected,
+                        isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' },
+                      ],
+                    ]}
+                    onPress={() => toggleResponsibleSelection(u.id)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
+                      {isSelected && <Text style={styles.checkMark}>✓</Text>}
+                    </View>
+
+                    <View style={styles.eqInfo}>
+                      <Text style={[styles.eqName, { color: colors.textPrimary }]}>
+                        👤 {u.name}
+                      </Text>
+                      <Text style={[styles.eqSerial, { color: colors.textSecondary }]}>
+                        {u.email} • {u.role === 'ADMIN' ? 'Administrador' : 'Funcionário / Operador'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
         </Card>
 
         {/* Seletor de Equipamentos com Busca e Checkboxes */}
@@ -605,5 +761,11 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     marginTop: 8,
+  },
+  errorBannerText: {
+    color: '#EF4444',
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 10,
   },
 });

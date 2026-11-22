@@ -18,14 +18,17 @@ import EquipmentSubstitutionModal from '../components/EquipmentSubstitutionModal
 import ContractModal from '../components/ContractModal';
 import productionService from '../services/productionService';
 import equipmentService from '../services/equipmentService';
+import userService from '../services/userService';
 import googleCalendarService from '../services/googleCalendarService';
 import contractService from '../services/contractService';
 import showAlert from '../utils/alert';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAuth } from '../contexts/AuthContext';
 import { COLORS, RADIUS, SPACING } from '../utils/theme';
 
 export default function ProductionDetailScreen({ navigation, route }) {
   const { colors, isDark } = useTheme();
+  const { user, isAdmin } = useAuth();
   const productionId = route.params?.id;
 
   const [production, setProduction] = useState(null);
@@ -44,6 +47,14 @@ export default function ProductionDetailScreen({ navigation, route }) {
   const [notes, setNotes] = useState('');
   const [currentDamageId, setCurrentDamageId] = useState(null);
   const [submittingMovement, setSubmittingMovement] = useState(false);
+
+  // Estado de Funcionários Responsáveis (para Produção e para Checkout de Equipamento)
+  const [availableUsers, setAvailableUsers] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [selectedResponsibleIds, setSelectedResponsibleIds] = useState([]);
+  const [editingProdResponsibles, setEditingProdResponsibles] = useState(false);
+  const [prodResponsibleIds, setProdResponsibleIds] = useState([]);
+  const [savingProdResponsibles, setSavingProdResponsibles] = useState(false);
 
   // Estado do Modal de Substituição (Regra B13)
   const [substituteModalVisible, setSubstituteModalVisible] = useState(false);
@@ -77,6 +88,16 @@ export default function ProductionDetailScreen({ navigation, route }) {
       const data = await productionService.getById(productionId);
       setProduction(data);
 
+      // Inicializa os IDs de responsáveis da produção
+      const initialProdRespIds = (data.responsibleUsers || []).map((u) => u.id);
+      if (initialProdRespIds.length === 0) {
+        const capStage = (data.stages || []).find((s) => s.type === 'CAPTACAO');
+        if (capStage?.responsibleUser?.id) {
+          initialProdRespIds.push(capStage.responsibleUser.id);
+        }
+      }
+      setProdResponsibleIds(initialProdRespIds);
+
       // Carrega o termo de responsabilidade vinculado
       try {
         const cData = await contractService.getByProduction(productionId);
@@ -95,6 +116,28 @@ export default function ProductionDetailScreen({ navigation, route }) {
   useEffect(() => {
     loadProduction();
   }, [loadProduction]);
+
+  // Carrega a lista de funcionários disponíveis
+  useEffect(() => {
+    let mounted = true;
+    async function fetchUsers() {
+      setLoadingUsers(true);
+      try {
+        const list = await userService.list();
+        if (mounted) {
+          setAvailableUsers(Array.isArray(list) ? list : []);
+        }
+      } catch (_) {
+        // Silencia erro caso ocorra falha transitória
+      } finally {
+        if (mounted) setLoadingUsers(false);
+      }
+    }
+    fetchUsers();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Recarrega ao ganhar foco
   useEffect(() => {
@@ -137,8 +180,62 @@ export default function ProductionDetailScreen({ navigation, route }) {
     }
   };
 
+  // Salvar funcionários responsáveis na produção
+  const handleSaveProductionResponsibles = async () => {
+    if (prodResponsibleIds.length === 0) {
+      showAlert(
+        'Responsável Obrigatório',
+        'Selecione ao menos 1 funcionário para ficar responsável pela produção e seus equipamentos.',
+      );
+      return;
+    }
+
+    setSavingProdResponsibles(true);
+    try {
+      await productionService.update(productionId, {
+        responsibleUserIds: prodResponsibleIds,
+        assignees: {
+          captureResponsibleUserId: prodResponsibleIds[0],
+        },
+      });
+      setEditingProdResponsibles(false);
+      showAlert(
+        'Responsáveis Atualizados',
+        'Os funcionários responsáveis pela produção foram vinculados com sucesso.',
+      );
+      loadProduction();
+    } catch (err) {
+      showAlert('Erro', err.message || 'Não foi possível atualizar os responsáveis.');
+    } finally {
+      setSavingProdResponsibles(false);
+    }
+  };
+
+  const toggleProdResponsible = (uid) => {
+    setProdResponsibleIds((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid],
+    );
+  };
+
   // Tratamento de Iniciar Etapa
   const handleStartStage = async (stage) => {
+    // Verifica se há ao menos 1 funcionário responsável antes de iniciar a produção / captação
+    const hasProdResp = (production?.responsibleUsers?.length || 0) > 0;
+    const hasStageResp = !!stage.responsibleUser;
+    const activeEqs = (production?.productionEquipments || []).filter((pe) => pe.isActive);
+    const allEqsHaveResp =
+      activeEqs.length > 0 &&
+      activeEqs.every((pe) => (pe.responsibleUsers?.length || 0) > 0);
+
+    if (!hasProdResp && !hasStageResp && !allEqsHaveResp) {
+      setEditingProdResponsibles(true);
+      showAlert(
+        'Responsável Obrigatório',
+        'Para iniciar a produção, é obrigatório que ao menos 1 ou mais funcionários fiquem responsáveis pelos equipamentos.\n\nSelecione os funcionários responsáveis no card acima ou realize o checkout atribuindo os responsáveis.',
+      );
+      return;
+    }
+
     setProcessingStageId(stage.id);
     try {
       await productionService.startStage(productionId, stage.id);
@@ -159,11 +256,22 @@ export default function ProductionDetailScreen({ navigation, route }) {
       const pendingEquipments = activeEquipments.filter(
         (pe) => pe.movementStatus === 'PENDING_CHECKOUT' || pe.movementStatus === 'INSPECTION_FAILED',
       );
+      const missingRespEquipments = activeEquipments.filter(
+        (pe) => !pe.responsibleUsers || pe.responsibleUsers.length === 0,
+      );
 
       if (pendingEquipments.length > 0) {
         showAlert(
           'Captação Bloqueada',
           `Existem ${pendingEquipments.length} equipamento(s) ativos pendentes de retirada ou reprovados na inspeção.\n\nTodos os itens devem ser retirados (ou substituídos pelo gestor se avariados) antes de concluir a captação.`,
+        );
+        return;
+      }
+
+      if (missingRespEquipments.length > 0) {
+        showAlert(
+          'Responsável Obrigatório',
+          `Existem ${missingRespEquipments.length} equipamento(s) sem funcionários responsáveis vinculados. Todo equipamento retirado precisa de ao menos 1 funcionário responsável.`,
         );
         return;
       }
@@ -188,7 +296,29 @@ export default function ProductionDetailScreen({ navigation, route }) {
     setCondition('OK');
     setNotes('');
     setCurrentDamageId(null);
+
+    // Pré-seleciona os funcionários responsáveis pelo equipamento (ou os responsáveis da produção, ou o usuário logado)
+    if (type === 'checkout') {
+      const peRespIds = (pe.responsibleUsers || []).map((u) => u.id);
+      const prodRespIds = (production?.responsibleUsers || []).map((u) => u.id);
+      if (peRespIds.length > 0) {
+        setSelectedResponsibleIds(peRespIds);
+      } else if (prodRespIds.length > 0) {
+        setSelectedResponsibleIds(prodRespIds);
+      } else if (user?.id) {
+        setSelectedResponsibleIds([user.id]);
+      } else {
+        setSelectedResponsibleIds([]);
+      }
+    }
+
     setMovementModalVisible(true);
+  };
+
+  const handleToggleEquipmentResponsible = (uid) => {
+    setSelectedResponsibleIds((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid],
+    );
   };
 
   // Submissão do Checkout ou Checkin
@@ -203,12 +333,23 @@ export default function ProductionDetailScreen({ navigation, route }) {
       return;
     }
 
+    if (movementType === 'checkout' && condition === 'OK' && selectedResponsibleIds.length === 0) {
+      showAlert(
+        'Responsável Obrigatório',
+        'Selecione ao menos 1 funcionário para ficar responsável pelo equipamento no checkout.',
+      );
+      return;
+    }
+
     setSubmittingMovement(true);
     try {
       const payload = {
         condition,
         notes: notes.trim() || undefined,
         damageId: currentDamageId || undefined,
+        ...(movementType === 'checkout' && condition === 'OK'
+          ? { responsibleUserIds: selectedResponsibleIds }
+          : {}),
       };
 
       if (movementType === 'checkout') {
@@ -343,12 +484,28 @@ export default function ProductionDetailScreen({ navigation, route }) {
     );
   };
 
+  // Responsáveis efetivos da produção (combina production.responsibleUsers e o responsável da etapa de Captação caso seja produção anterior)
+  const effectiveProductionResponsibles = useMemo(() => {
+    const list = [...(production?.responsibleUsers || [])];
+    if (list.length === 0) {
+      const capStage = (production?.stages || []).find((s) => s.type === 'CAPTACAO');
+      if (capStage?.responsibleUser) {
+        list.push(capStage.responsibleUser);
+      }
+    }
+    return list;
+  }, [production]);
+
   // Métricas da etapa de Captação
   const captureMetrics = useMemo(() => {
     if (!production?.productionEquipments) return { total: 0, checkedOut: 0, allReady: false };
     const active = production.productionEquipments.filter((pe) => pe.isActive);
     const checkedOut = active.filter(
-      (pe) => pe.movementStatus === 'CHECKED_OUT' || pe.movementStatus === 'RETURNED_OK' || pe.movementStatus === 'RETURNED_DAMAGED',
+      (pe) =>
+        (pe.movementStatus === 'CHECKED_OUT' ||
+          pe.movementStatus === 'RETURNED_OK' ||
+          pe.movementStatus === 'RETURNED_DAMAGED') &&
+        (!pe.responsibleUsers || pe.responsibleUsers.length > 0),
     );
     return {
       total: active.length,
@@ -368,14 +525,14 @@ export default function ProductionDetailScreen({ navigation, route }) {
       );
       loadProduction();
     } catch (err) {
-      if (err.isGoogleReconnectRequired || err.status === 424) {
-        Alert.alert(
-          'Reconexão com o Google Necessária',
-          'Sua sessão com o Google expirou ou foi revogada. Deseja abrir a página de autorização para reconectar agora?',
+      if (err.isGoogleReconnectRequired || err.status === 424 || err.status === 404) {
+        showAlert(
+          'Conectar Google Calendar',
+          'É necessário autorizar sua conta Google para sincronizar os eventos. Deseja abrir a página de login do Google agora?',
           [
             { text: 'Agora não', style: 'cancel' },
             {
-              text: 'Reconectar',
+              text: 'Conectar Conta Google',
               onPress: async () => {
                 try {
                   const auth = await googleCalendarService.getAuthUrl();
@@ -462,7 +619,7 @@ export default function ProductionDetailScreen({ navigation, route }) {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          onRefresh={() => loadData(true)}
+          onRefresh={() => loadProduction(true)}
           colors={[COLORS.brand.primary]}
         />
       }
@@ -486,6 +643,101 @@ export default function ProductionDetailScreen({ navigation, route }) {
           <Text style={[styles.metaItem, { color: colors.textSecondary }]}>
             🎬 Equipamentos Ativos: {captureMetrics.total} | Retirados: {captureMetrics.checkedOut}
           </Text>
+        </View>
+
+        {/* Bloco de Funcionários Responsáveis pela Produção */}
+        <View
+          style={[
+            styles.responsiblesSection,
+            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.responsiblesHeaderRow}>
+            <Text style={[styles.responsiblesTitle, { color: colors.textPrimary }]}>
+              👥 Funcionários Responsáveis ({effectiveProductionResponsibles.length})
+            </Text>
+            {isAdmin &&
+              production.status !== 'CANCELLED' &&
+              production.status !== 'COMPLETED' && (
+                <TouchableOpacity
+                  onPress={() => setEditingProdResponsibles((prev) => !prev)}
+                >
+                  <Text style={styles.editResponsiblesLink}>
+                    {editingProdResponsibles ? 'Fechar' : 'Definir / Editar'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+          </View>
+
+          {effectiveProductionResponsibles.length > 0 ? (
+            <View style={styles.responsibleBadgesWrap}>
+              {effectiveProductionResponsibles.map((u) => (
+                <View
+                  key={u.id}
+                  style={[
+                    styles.responsibleChip,
+                    isDark && { backgroundColor: '#1E3A8A44', borderColor: '#3B82F6' },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.responsibleChipText,
+                      isDark && { color: '#93C5FD' },
+                    ]}
+                  >
+                    👤 {u.name}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.noResponsibleWarning, isDark && { color: '#FCD34D' }]}>
+              ⚠️ Nenhum funcionário responsável vinculado à produção. Vincule ao menos 1 funcionário antes de iniciar ou no checkout.
+            </Text>
+          )}
+
+          {editingProdResponsibles && (
+            <View style={[styles.editResponsiblesBox, { borderTopColor: colors.border }]}>
+              <Text style={[styles.editResponsiblesHint, { color: colors.textSecondary }]}>
+                Selecione 1 ou mais funcionários responsáveis pela produção:
+              </Text>
+              {availableUsers.map((u) => {
+                const isSelected = prodResponsibleIds.includes(u.id);
+                return (
+                  <TouchableOpacity
+                    key={u.id}
+                    style={[
+                      styles.userSelectRow,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                      isSelected && [
+                        styles.userSelectRowActive,
+                        isDark && { backgroundColor: '#1E3A8A44', borderColor: '#3B82F6' },
+                      ],
+                    ]}
+                    onPress={() => toggleProdResponsible(u.id)}
+                  >
+                    <View
+                      style={[
+                        styles.smallCheckbox,
+                        isSelected && styles.smallCheckboxSelected,
+                      ]}
+                    >
+                      {isSelected && <Text style={styles.smallCheckmark}>✓</Text>}
+                    </View>
+                    <Text style={[styles.userSelectName, { color: colors.textPrimary }]}>
+                      {u.name} ({u.email})
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+              <CustomButton
+                title="Salvar Responsáveis"
+                onPress={handleSaveProductionResponsibles}
+                loading={savingProdResponsibles}
+                style={styles.saveResponsiblesBtn}
+              />
+            </View>
+          )}
         </View>
 
         {production.status !== 'CANCELLED' && production.status !== 'COMPLETED' && (
@@ -708,6 +960,50 @@ export default function ProductionDetailScreen({ navigation, route }) {
                     <StatusBadge status={pe.movementStatus} size="small" />
                   </View>
 
+                  {/* Funcionários Responsáveis pelo Equipamento */}
+                  <View
+                    style={[
+                      styles.eqResponsiblesBox,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.eqResponsiblesLabel, { color: colors.textSecondary }]}>
+                      👥 Funcionário(s) Responsável(is):
+                    </Text>
+                    {(pe.responsibleUsers && pe.responsibleUsers.length > 0
+                      ? pe.responsibleUsers
+                      : effectiveProductionResponsibles
+                    ).length > 0 ? (
+                      <View style={styles.responsibleBadgesWrap}>
+                        {(pe.responsibleUsers && pe.responsibleUsers.length > 0
+                          ? pe.responsibleUsers
+                          : effectiveProductionResponsibles
+                        ).map((u) => (
+                          <View
+                            key={u.id}
+                            style={[
+                              styles.responsibleChip,
+                              isDark && { backgroundColor: '#1E3A8A44', borderColor: '#3B82F6' },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.responsibleChipText,
+                                isDark && { color: '#93C5FD' },
+                              ]}
+                            >
+                              👤 {u.name}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : (
+                      <Text style={[styles.eqNoResponsibleText, { color: colors.textMuted }]}>
+                        Será definido no momento do checkout
+                      </Text>
+                    )}
+                  </View>
+
                   {/* Banner de Item Inativo / Substituído */}
                   {isSubstituted && (
                     <View style={[styles.substitutionBanner, isDark && { backgroundColor: '#78350F33', borderColor: '#B45309', borderWidth: 1 }]}>
@@ -784,6 +1080,10 @@ export default function ProductionDetailScreen({ navigation, route }) {
         submitting={submittingMovement}
         onConfirm={handleConfirmMovement}
         onGoToDamageForm={handleGoToDamageForm}
+        availableUsers={availableUsers}
+        loadingUsers={loadingUsers}
+        selectedResponsibleIds={selectedResponsibleIds}
+        onToggleResponsible={handleToggleEquipmentResponsible}
       />
 
       {/* Modal de Substituição B13 (ADMIN) */}
@@ -1163,5 +1463,113 @@ const styles = StyleSheet.create({
   contractActionBtn: {
     marginTop: SPACING.xs,
     backgroundColor: '#059669',
+  },
+  responsiblesSection: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  responsiblesHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  responsiblesTitle: {
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  editResponsiblesLink: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#2563EB',
+  },
+  responsibleBadgesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  responsibleChip: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  responsibleChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E40AF',
+  },
+  noResponsibleWarning: {
+    fontSize: 12,
+    color: '#B45309',
+    marginTop: 2,
+  },
+  editResponsiblesBox: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 6,
+  },
+  editResponsiblesHint: {
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  userSelectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  userSelectRowActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#3B82F6',
+  },
+  smallCheckbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: '#94A3B8',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  smallCheckboxSelected: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+  smallCheckmark: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  userSelectName: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  saveResponsiblesBtn: {
+    marginTop: 6,
+  },
+  eqResponsiblesBox: {
+    padding: 8,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  eqResponsiblesLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  eqNoResponsibleText: {
+    fontSize: 12,
+    fontStyle: 'italic',
   },
 });

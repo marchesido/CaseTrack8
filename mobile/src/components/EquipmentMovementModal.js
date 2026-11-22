@@ -6,10 +6,12 @@ import {
   Modal,
   TextInput,
   TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 import CustomButton from './CustomButton';
 import { useTheme } from '../contexts/ThemeContext';
-import { RADIUS } from '../utils/theme';
+import { COLORS, RADIUS } from '../utils/theme';
 
 export default function EquipmentMovementModal({
   visible,
@@ -24,6 +26,10 @@ export default function EquipmentMovementModal({
   submitting,
   onConfirm,
   onGoToDamageForm,
+  availableUsers = [],
+  loadingUsers = false,
+  selectedResponsibleIds = [],
+  onToggleResponsible,
 }) {
   if (!visible) return null;
   const { colors, isDark } = useTheme();
@@ -37,18 +43,91 @@ export default function EquipmentMovementModal({
     >
       <View style={styles.modalOverlay}>
         <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: isDark ? 1 : 0 }]}>
-          <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-            {movementType === 'checkout'
-              ? 'Inspeção de Saída (Checkout)'
-              : 'Conferência de Retorno (Checkin)'}
-          </Text>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+              {movementType === 'checkout'
+                ? 'Inspeção de Saída (Checkout)'
+                : 'Conferência de Retorno (Checkin)'}
+            </Text>
 
-          <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-            {selectedPE?.equipment?.name} (S/N: {selectedPE?.equipment?.serialNumber || 'N/A'})
-          </Text>
+            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
+              {selectedPE?.equipment?.name} (S/N: {selectedPE?.equipment?.serialNumber || 'N/A'})
+            </Text>
 
-          {/* Condição do Equipamento */}
-          <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Condição Física:</Text>
+            {/* Seleção de Funcionários Responsáveis no Checkout */}
+            {movementType === 'checkout' && condition === 'OK' && (
+              <View style={styles.responsiblesBlock}>
+                <View style={styles.responsiblesHeaderRow}>
+                  <Text style={[styles.inputLabel, { color: colors.textSecondary, marginBottom: 0 }]}>
+                    Funcionários Responsáveis (1 ou mais) *
+                  </Text>
+                  <View
+                    style={[
+                      styles.countPill,
+                      isDark && { backgroundColor: '#1E3A8A44', borderColor: '#3B82F6' },
+                    ]}
+                  >
+                    <Text style={[styles.countPillText, isDark && { color: '#93C5FD' }]}>
+                      {selectedResponsibleIds.length} selecionado(s)
+                    </Text>
+                  </View>
+                </View>
+
+                {loadingUsers ? (
+                  <View style={styles.usersLoadingRow}>
+                    <ActivityIndicator size="small" color={COLORS.brand.primary} />
+                    <Text style={[styles.usersLoadingText, { color: colors.textSecondary }]}>
+                      Carregando funcionários...
+                    </Text>
+                  </View>
+                ) : availableUsers.length === 0 ? (
+                  <Text style={[styles.noUsersText, { color: colors.textMuted }]}>
+                    Nenhum funcionário encontrado para seleção.
+                  </Text>
+                ) : (
+                  <View style={styles.usersListContainer}>
+                    {availableUsers.map((u) => {
+                      const isSelected = selectedResponsibleIds.includes(u.id);
+                      return (
+                        <TouchableOpacity
+                          key={u.id}
+                          style={[
+                            styles.userItemRow,
+                            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                            isSelected && [
+                              styles.userItemRowSelected,
+                              isDark && { backgroundColor: '#1E3A8A44', borderColor: '#3B82F6' },
+                            ],
+                          ]}
+                          onPress={() => onToggleResponsible && onToggleResponsible(u.id)}
+                          activeOpacity={0.75}
+                        >
+                          <View
+                            style={[
+                              styles.userCheckbox,
+                              isSelected && styles.userCheckboxSelected,
+                            ]}
+                          >
+                            {isSelected && <Text style={styles.userCheckmark}>✓</Text>}
+                          </View>
+                          <View style={styles.userTextCol}>
+                            <Text style={[styles.userNameText, { color: colors.textPrimary }]}>
+                              👤 {u.name}
+                            </Text>
+                            <Text style={[styles.userEmailText, { color: colors.textSecondary }]}>
+                              {u.email}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* Condição do Equipamento */}
+            <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Condição Física:</Text>
           <View style={styles.conditionSelector}>
             <TouchableOpacity
               style={[
@@ -150,6 +229,7 @@ export default function EquipmentMovementModal({
               style={styles.modalConfirmBtn}
             />
           </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -272,5 +352,87 @@ const styles = StyleSheet.create({
   },
   modalConfirmBtn: {
     minWidth: 120,
+  },
+  responsiblesBlock: {
+    marginBottom: 14,
+  },
+  responsiblesHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  countPill: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  countPillText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#1E40AF',
+  },
+  usersLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+  },
+  usersLoadingText: {
+    fontSize: 12,
+  },
+  noUsersText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    paddingVertical: 6,
+  },
+  usersListContainer: {
+    gap: 6,
+  },
+  userItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+  },
+  userItemRowSelected: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#3B82F6',
+  },
+  userCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: '#94A3B8',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  userCheckboxSelected: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+  userCheckmark: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  userTextCol: {
+    flex: 1,
+  },
+  userNameText: {
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  userEmailText: {
+    fontSize: 11,
+    marginTop: 1,
   },
 });
