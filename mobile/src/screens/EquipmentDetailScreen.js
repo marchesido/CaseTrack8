@@ -195,14 +195,14 @@ export default function EquipmentDetailScreen({ navigation, route }) {
             {equipment?.description ? (
               <View style={[styles.descriptionSection, { borderTopColor: colors.border }]}>
                 <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>Descrição do Item</Text>
-                <Text style={[styles.descriptionContent, { color: colors.textMuted }]}>{equipment.description}</Text>
+                <Text style={[styles.descriptionContent, { color: colors.textPrimary }]}>{equipment.description}</Text>
               </View>
             ) : null}
 
             {equipment?.createdAt ? (
               <View style={styles.metaRow}>
                 <Text style={[styles.metaLabel, { color: colors.textSecondary }]}>Cadastrado em:</Text>
-                <Text style={[styles.metaValueSmall, { color: colors.textMuted }]}>{formatDate(equipment.createdAt)}</Text>
+                <Text style={[styles.metaValueSmall, { color: colors.textSecondary }]}>{formatDate(equipment.createdAt)}</Text>
               </View>
             ) : null}
 
@@ -273,11 +273,11 @@ export default function EquipmentDetailScreen({ navigation, route }) {
             const damageImgUrls = damageService.getFullImageUrls(damage.imagem_url);
             return (
               <Card key={damage.id || index} style={styles.damageCard}>
-                <View style={styles.damageCardHeader}>
-                  <View style={styles.damageIdBadge}>
-                    <Text style={styles.damageIdText}>AVARIA #{damage.id || index + 1}</Text>
+                <View style={[styles.damageCardHeader, { borderBottomColor: colors.border }]}>
+                  <View style={[styles.damageIdBadge, isDark && { backgroundColor: '#7F1D1D66' }]}>
+                    <Text style={[styles.damageIdText, isDark && { color: '#FCA5A5' }]}>AVARIA #{damage.id || index + 1}</Text>
                   </View>
-                  <Text style={styles.damageDateText}>{formatDate(damage.data_registro)}</Text>
+                  <Text style={[styles.damageDateText, { color: colors.textSecondary }]}>{formatDate(damage.data_registro)}</Text>
                 </View>
 
                 {damageImgUrls.length > 0 ? (
@@ -296,7 +296,7 @@ export default function EquipmentDetailScreen({ navigation, route }) {
                             initialIndex: imgIdx,
                           })
                         }
-                        style={styles.damageThumbContainer}
+                        style={[styles.damageThumbContainer, { borderColor: colors.borderLight }]}
                       >
                         <Image
                           source={{ uri: imgUrl }}
@@ -312,11 +312,11 @@ export default function EquipmentDetailScreen({ navigation, route }) {
                 ) : null}
 
                 <View style={styles.damageDetails}>
-                  <Text style={styles.damageDescriptionLabel}>Descrição do Dano:</Text>
-                  <Text style={styles.damageDescriptionText}>{damage.descricao}</Text>
+                  <Text style={[styles.damageDescriptionLabel, { color: colors.textSecondary }]}>Descrição do Dano:</Text>
+                  <Text style={[styles.damageDescriptionText, { color: colors.textPrimary }]}>{damage.descricao}</Text>
 
                   {damage.reportadoPor?.nome || damage.reportadoPor?.name ? (
-                    <Text style={styles.reportedByText}>
+                    <Text style={[styles.reportedByText, { color: colors.textSecondary }]}>
                       👤 Relatado por: {damage.reportadoPor?.nome || damage.reportadoPor?.name}
                     </Text>
                   ) : null}
@@ -400,7 +400,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 20,
     borderRadius: 14,
-    backgroundColor: '#FFFFFF',
   },
   imageContainer: {
     width: '100%',
@@ -603,7 +602,6 @@ const styles = StyleSheet.create({
   emptyDamagesCard: {
     alignItems: 'center',
     padding: 24,
-    backgroundColor: '#FFFFFF',
     borderRadius: 14,
   },
   emptyIcon: {
@@ -633,7 +631,6 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 12,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
     borderLeftWidth: 4,
     borderLeftColor: '#EF4444',
   },

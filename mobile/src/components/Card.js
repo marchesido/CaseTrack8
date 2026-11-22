@@ -9,13 +9,13 @@ export default function Card({ children, style }) {
     <View
       style={[
         styles.card,
+        style,
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
           borderWidth: isDark ? 1 : 0.5,
           shadowOpacity: isDark ? 0.25 : 0.08,
         },
-        style,
       ]}
     >
       {children}
