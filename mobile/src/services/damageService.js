@@ -73,8 +73,14 @@ export const damageService = {
           );
         }
 
-        const mime = rawBlob.type || (p.fileName && p.fileName.endsWith('.png') ? 'image/png' : 'image/jpeg');
-        const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+        const rawMime = (rawBlob.type || '').toLowerCase();
+        let mime = 'image/jpeg';
+        if (rawMime.includes('png') || (p.fileName && p.fileName.toLowerCase().endsWith('.png'))) {
+          mime = 'image/png';
+        } else if (rawMime.includes('webp') || (p.fileName && p.fileName.toLowerCase().endsWith('.webp'))) {
+          mime = 'image/webp';
+        }
+        const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
         const baseName = p.fileName
           ? p.fileName.replace(/\.[^.]+$/, '')
           : `damage_${Date.now()}_${i}`;
@@ -105,7 +111,10 @@ export const damageService = {
       }
     }
 
-    const headers = Platform.OS === 'web' ? {} : { 'Content-Type': 'multipart/form-data' };
+    const headers =
+      Platform.OS === 'web'
+        ? { 'Content-Type': undefined }
+        : { 'Content-Type': 'multipart/form-data' };
 
     try {
       const response = await api.post('/damages', formData, {

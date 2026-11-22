@@ -92,6 +92,12 @@ api.interceptors.request.use(
     if (currentAuthToken) {
       config.headers.Authorization = `Bearer ${currentAuthToken}`;
     }
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      if (typeof config.headers?.setContentType === 'function') {
+        config.headers.setContentType(undefined);
+      }
+      delete config.headers['Content-Type'];
+    }
     return config;
   },
   (error) => {

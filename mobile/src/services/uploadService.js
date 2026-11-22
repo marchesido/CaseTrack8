@@ -39,11 +39,17 @@ export const uploadService = {
     if (Platform.OS === 'web') {
       // No ambiente web, converte a URI (blob: ou data:) em Blob nativo e valida o tamanho
       const res = await fetch(localUri);
-      const blob = await res.blob();
-      if (blob.size > MAX_IMAGE_SIZE_BYTES) {
+      const rawBlob = await res.blob();
+      if (rawBlob.size > MAX_IMAGE_SIZE_BYTES) {
         throw new Error('A imagem selecionada excede o limite máximo permitido de 5MB.');
       }
-      formData.append('file', blob, filename);
+      const rawMime = (rawBlob.type || '').toLowerCase();
+      let safeMime = 'image/jpeg';
+      if (rawMime.includes('png') || ext === 'png') safeMime = 'image/png';
+      else if (rawMime.includes('webp') || ext === 'webp') safeMime = 'image/webp';
+      const safeExt = safeMime === 'image/png' ? 'png' : safeMime === 'image/webp' ? 'webp' : 'jpg';
+      const cleanBlob = new Blob([rawBlob], { type: safeMime });
+      formData.append('file', cleanBlob, `photo_${Date.now()}.${safeExt}`);
     } else {
       // No ambiente nativo (Android/iOS), envia o objeto com uri, name e type
       formData.append('file', {
@@ -54,7 +60,10 @@ export const uploadService = {
     }
 
     // No Web, deixar Content-Type indefinido para que o navegador gere o boundary automaticamente
-    const headers = Platform.OS === 'web' ? {} : { 'Content-Type': 'multipart/form-data' };
+    const headers =
+      Platform.OS === 'web'
+        ? { 'Content-Type': undefined }
+        : { 'Content-Type': 'multipart/form-data' };
 
     const response = await api.post('/upload', formData, {
       headers,
