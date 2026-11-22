@@ -24,7 +24,7 @@ flowchart LR
 
 ---
 
-## 2. Mapeamento de Issues no Jira (`SCRUM-28` a `SCRUM-50`)
+## 2. Mapeamento de Issues no Jira (`SCRUM-28` a `SCRUM-52`)
 
 Abaixo está o registro consolidado de **Epics**, **Histórias (User Stories)**, **Tarefas Técnicas** e **Bugs** cadastrados no Jira:
 
@@ -34,7 +34,7 @@ Abaixo está o registro consolidado de **Epics**, **Histórias (User Stories)**,
 | `SCRUM-28` | Epic | Infraestrutura Docker, Proxy Reverso Nginx e Isolamento de Rede | Douglas Marchesi | `Concluído` | `v0.8.0-alpha` |
 | `SCRUM-29` | Epic | Cache Distribuído (Cache-Aside) e Mensageria Pub/Sub com Redis | Douglas Marchesi | `Concluído` | `v0.8.0-alpha` |
 | `SCRUM-30` | Epic | Modelagem DDD, Concorrência no MySQL e Ciclo de Produções | Douglas Marchesi | `Concluído` | `v0.8.0-beta` |
-| `SCRUM-31` | Epic | Documentação Arquitetural, Pipeline CI/CD, Runbook e Governança | Douglas Marchesi | `Em andamento` | `v1.0.0` |
+| `SCRUM-31` | Epic | Documentação Arquitetural, Pipeline CI/CD, Runbook e Governança | Douglas Marchesi | `Concluído` | `v1.0.0` |
 
 ---
 
@@ -72,7 +72,8 @@ Abaixo está o registro consolidado de **Epics**, **Histórias (User Stories)**,
 | `SCRUM-48` | `SCRUM-30` | Implementar suíte de testes unitários Jest para Redis, CacheInterceptor, Aggregate e ReservationPolicy | Douglas Marchesi | 5 SP | `Concluído` | `e162123` |
 | `SCRUM-49` | `SCRUM-31` | Elaborar diagramas C4, Context Map DDD, ADRs 001-003, Quality Scenarios e OpenAPI 3.0 | Douglas Marchesi | 5 SP | `Concluído` | `6dd9198`..`9f664bb` |
 | `SCRUM-50` | `SCRUM-31` | Configurar pipeline `.github/workflows/ci-cd.yml` e Runbook operacional de incidentes | Douglas Marchesi | 3 SP | `Concluído` | `56df6ba`..`0227d47` |
-| `SCRUM-51` | `SCRUM-31` | Ajustar contraste do Modo Escuro nas telas de Acervo/Produções e corrigir upload multipart de avarias na Web | Douglas Marchesi | 3 SP | `Em andamento` | *(atual)* |
+| `SCRUM-51` | `SCRUM-31` | Ajustar contraste do Modo Escuro nas telas de Acervo/Produções e corrigir upload multipart de avarias na Web | Douglas Marchesi | 3 SP | `Concluído` | `0d3a2a2`..`1fffcf9` |
+| `SCRUM-52` | `SCRUM-30` | Vincular 1 ou mais funcionários responsáveis pelos equipamentos na criação da produção e no checkout | Douglas Marchesi | 5 SP | `Concluído` | *(atual)* |
 
 ---
 
@@ -81,8 +82,8 @@ Abaixo está o registro consolidado de **Epics**, **Histórias (User Stories)**,
 | Etapa / Coluna do Quadro | Quantidade de Cartões na Sprint | Issues |
 | :--- | :---: | :--- |
 | **A fazer** | 0 | - |
-| **Em andamento** | 1 | `SCRUM-51` |
+| **Em andamento** | 0 | - |
 | **Em análise** | 0 | - |
-| **Concluído** | 19 | `SCRUM-32` a `SCRUM-50` |
+| **Concluído** | 21 | `SCRUM-32` a `SCRUM-52` |
 | **Epics no Cronograma** | 4 | `SCRUM-28` a `SCRUM-31` (`Concluído`) |
-| **Total no Projeto Jira** | **24 Issues** | **`SCRUM-28` a `SCRUM-51`** |
+| **Total no Projeto Jira** | **25 Issues** | **`SCRUM-28` a `SCRUM-52`** |
