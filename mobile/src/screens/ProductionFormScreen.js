@@ -216,30 +216,30 @@ export default function ProductionFormScreen({ navigation }) {
           <View style={styles.dateBlock}>
             {/* Atalhos rápidos de data */}
             <View style={styles.quickDateRow}>
-              <Text style={styles.quickDateLabel}>Atalhos rápidos:</Text>
+              <Text style={[styles.quickDateLabel, { color: colors.textSecondary }]}>Atalhos rápidos:</Text>
               <TouchableOpacity
-                style={styles.quickDateChip}
+                style={[styles.quickDateChip, isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' }]}
                 onPress={() => setQuickDate(0)}
                 accessibilityRole="button"
                 accessibilityLabel="Data hoje"
               >
-                <Text style={styles.quickDateChipText}>Hoje</Text>
+                <Text style={[styles.quickDateChipText, isDark && { color: '#93C5FD' }]}>Hoje</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.quickDateChip}
+                style={[styles.quickDateChip, isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' }]}
                 onPress={() => setQuickDate(1)}
                 accessibilityRole="button"
                 accessibilityLabel="Data amanhã"
               >
-                <Text style={styles.quickDateChipText}>Amanhã</Text>
+                <Text style={[styles.quickDateChipText, isDark && { color: '#93C5FD' }]}>Amanhã</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.quickDateChip}
+                style={[styles.quickDateChip, isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' }]}
                 onPress={() => setQuickDate(7)}
                 accessibilityRole="button"
                 accessibilityLabel="Data em 7 dias"
               >
-                <Text style={styles.quickDateChipText}>+7 dias</Text>
+                <Text style={[styles.quickDateChipText, isDark && { color: '#93C5FD' }]}>+7 dias</Text>
               </TouchableOpacity>
             </View>
 
@@ -276,30 +276,30 @@ export default function ProductionFormScreen({ navigation }) {
             {/* Presets rápidos de horário */}
             <View style={styles.quickTimeRow}>
               <TouchableOpacity
-                style={styles.quickTimeChip}
+                style={[styles.quickTimeChip, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
                 onPress={() => setQuickTime('08:00', '17:00')}
                 accessibilityRole="button"
               >
-                <Text style={styles.quickTimeChipText}>08h - 17h</Text>
+                <Text style={[styles.quickTimeChipText, { color: colors.textSecondary }]}>08h - 17h</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.quickTimeChip}
+                style={[styles.quickTimeChip, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
                 onPress={() => setQuickTime('09:00', '18:00')}
                 accessibilityRole="button"
               >
-                <Text style={styles.quickTimeChipText}>09h - 18h (Padrão)</Text>
+                <Text style={[styles.quickTimeChipText, { color: colors.textSecondary }]}>09h - 18h (Padrão)</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.quickTimeChip}
+                style={[styles.quickTimeChip, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
                 onPress={() => setQuickTime('14:00', '22:00')}
                 accessibilityRole="button"
               >
-                <Text style={styles.quickTimeChipText}>14h - 22h (Noturno)</Text>
+                <Text style={[styles.quickTimeChipText, { color: colors.textSecondary }]}>14h - 22h (Noturno)</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Produção de dia inteiro (All-Day)</Text>
+              <Text style={[styles.switchLabel, { color: colors.textPrimary }]}>Produção de dia inteiro (All-Day)</Text>
               <Switch
                 value={isAllDay}
                 onValueChange={setIsAllDay}
@@ -318,8 +318,8 @@ export default function ProductionFormScreen({ navigation }) {
                 Selecione os itens do acervo para o checklist de saída
               </Text>
             </View>
-            <View style={styles.selectedCountBadge}>
-              <Text style={styles.selectedCountText}>
+            <View style={[styles.selectedCountBadge, isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' }]}>
+              <Text style={[styles.selectedCountText, isDark && { color: '#93C5FD' }]}>
                 {selectedEquipmentIds.length} selecionado(s)
               </Text>
             </View>
@@ -345,10 +345,10 @@ export default function ProductionFormScreen({ navigation }) {
           {loadingEquipments ? (
             <View style={styles.loadingEquipments}>
               <ActivityIndicator size="small" color={COLORS.brand.primary} />
-              <Text style={styles.loadingText}>Carregando acervo disponível...</Text>
+              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Carregando acervo disponível...</Text>
             </View>
           ) : filteredEquipments.length === 0 ? (
-            <Text style={styles.noEquipmentsText}>
+            <Text style={[styles.noEquipmentsText, { color: colors.textSecondary }]}>
               {equipmentSearch
                 ? 'Nenhum equipamento disponível corresponde à busca.'
                 : 'Não há equipamentos disponíveis no momento.'}
@@ -362,7 +362,8 @@ export default function ProductionFormScreen({ navigation }) {
                     key={eq.id}
                     style={[
                       styles.equipmentRow,
-                      isSelected && styles.equipmentRowSelected,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      isSelected && [styles.equipmentRowSelected, isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' }],
                     ]}
                     onPress={() => toggleEquipmentSelection(eq.id)}
                     activeOpacity={0.7}
@@ -377,8 +378,8 @@ export default function ProductionFormScreen({ navigation }) {
                     </View>
 
                     <View style={styles.eqInfo}>
-                      <Text style={styles.eqName}>{eq.name}</Text>
-                      <Text style={styles.eqSerial}>S/N: {eq.serialNumber || 'N/A'}</Text>
+                      <Text style={[styles.eqName, { color: colors.textPrimary }]}>{eq.name}</Text>
+                      <Text style={[styles.eqSerial, { color: colors.textSecondary }]}>S/N: {eq.serialNumber || 'N/A'}</Text>
                     </View>
                   </TouchableOpacity>
                 );

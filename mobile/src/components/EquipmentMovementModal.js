@@ -53,7 +53,8 @@ export default function EquipmentMovementModal({
             <TouchableOpacity
               style={[
                 styles.conditionBtn,
-                condition === 'OK' && styles.conditionBtnActiveOk,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                condition === 'OK' && [styles.conditionBtnActiveOk, isDark && { backgroundColor: '#065F4644', borderColor: '#059669' }],
               ]}
               onPress={() => setCondition('OK')}
               accessibilityRole="radio"
@@ -63,7 +64,8 @@ export default function EquipmentMovementModal({
               <Text
                 style={[
                   styles.conditionBtnText,
-                  condition === 'OK' && styles.conditionBtnTextActive,
+                  { color: colors.textSecondary },
+                  condition === 'OK' && [styles.conditionBtnTextActive, { color: isDark ? '#6EE7B7' : '#065F46' }],
                 ]}
               >
                 ✓ Perfeito Estado (OK)
@@ -73,7 +75,8 @@ export default function EquipmentMovementModal({
             <TouchableOpacity
               style={[
                 styles.conditionBtn,
-                condition === 'DAMAGED' && styles.conditionBtnActiveDamaged,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                condition === 'DAMAGED' && [styles.conditionBtnActiveDamaged, isDark && { backgroundColor: '#7F1D1D44', borderColor: '#DC2626' }],
               ]}
               onPress={() => setCondition('DAMAGED')}
               accessibilityRole="radio"
@@ -83,7 +86,8 @@ export default function EquipmentMovementModal({
               <Text
                 style={[
                   styles.conditionBtnText,
-                  condition === 'DAMAGED' && styles.conditionBtnTextActive,
+                  { color: colors.textSecondary },
+                  condition === 'DAMAGED' && [styles.conditionBtnTextActive, { color: isDark ? '#FCA5A5' : '#991B1B' }],
                 ]}
               >
                 ⚠️ Com Avaria / Dano
@@ -93,16 +97,16 @@ export default function EquipmentMovementModal({
 
           {/* Se marcado como danificado */}
           {condition === 'DAMAGED' && (
-            <View style={styles.damagedBlock}>
+            <View style={[styles.damagedBlock, isDark && { backgroundColor: '#7F1D1D33', borderColor: '#DC2626' }]}>
               {currentDamageId ? (
                 <View style={styles.damageConfirmed}>
-                  <Text style={styles.damageConfirmedText}>
+                  <Text style={[styles.damageConfirmedText, isDark && { color: '#34D399' }]}>
                     📸 Laudo de avaria vinculado: #{currentDamageId}
                   </Text>
                 </View>
               ) : (
                 <View>
-                  <Text style={styles.damageNotice}>
+                  <Text style={[styles.damageNotice, isDark && { color: '#FCA5A5' }]}>
                     Para registrar o item danificado, é obrigatório fotografar e registrar a avaria.
                   </Text>
                   <CustomButton

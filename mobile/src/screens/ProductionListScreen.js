@@ -194,8 +194,8 @@ export default function ProductionListScreen({ navigation }) {
       return (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyIcon}>🎉</Text>
-          <Text style={styles.emptyTitle}>Tudo em dia!</Text>
-          <Text style={styles.emptySubtitle}>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Tudo em dia!</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
             Você não possui etapas atribuídas pendentes nem devoluções em aberto.
           </Text>
         </View>
@@ -206,18 +206,18 @@ export default function ProductionListScreen({ navigation }) {
       <View style={styles.pendingListContainer}>
         {stages.length > 0 && (
           <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
               📌 Etapas Atribuídas Pendentes ({stages.length})
             </Text>
             {stages.map((stage) => (
               <Card key={`stage-${stage.id}`} style={styles.pendingCard}>
                 <View style={styles.pendingHeader}>
-                  <Text style={styles.pendingProductionTitle}>
+                  <Text style={[styles.pendingProductionTitle, { color: colors.textPrimary }]}>
                     {stage.production?.title || 'Produção'}
                   </Text>
                   <StatusBadge status={stage.stage} size="small" />
                 </View>
-                <Text style={styles.pendingSubtitle}>
+                <Text style={[styles.pendingSubtitle, { color: colors.textSecondary }]}>
                   Status: {stage.status === 'IN_PROGRESS' ? 'Em Execução' : 'Aguardando Início'}
                 </Text>
                 <CustomButton
@@ -237,18 +237,18 @@ export default function ProductionListScreen({ navigation }) {
 
         {returns.length > 0 && (
           <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitleDanger}>
+            <Text style={[styles.sectionTitleDanger, isDark && { color: '#FCA5A5' }]}>
               ⚠️ Devoluções de Equipamento Pendentes ({returns.length})
             </Text>
             {returns.map((pe) => (
               <Card key={`return-${pe.id}`} style={styles.pendingDangerCard}>
                 <View style={styles.pendingHeader}>
-                  <Text style={styles.pendingEquipmentName}>
+                  <Text style={[styles.pendingEquipmentName, { color: isDark ? '#FCA5A5' : '#991B1B' }]}>
                     {pe.equipment?.name || 'Equipamento'}
                   </Text>
                   <StatusBadge status="CHECKED_OUT" size="small" />
                 </View>
-                <Text style={styles.pendingSubtitle}>
+                <Text style={[styles.pendingSubtitle, { color: colors.textSecondary }]}>
                   S/N: {pe.equipment?.serialNumber || 'N/A'} • {pe.production?.title || 'Produção'}
                 </Text>
                 <CustomButton
@@ -420,8 +420,8 @@ export default function ProductionListScreen({ navigation }) {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyIcon}>🎬</Text>
-              <Text style={styles.emptyTitle}>Nenhuma produção encontrada</Text>
-              <Text style={styles.emptySubtitle}>
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Nenhuma produção encontrada</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
                 {searchQuery || selectedStatus !== 'ALL'
                   ? 'Tente ajustar os filtros ou termo de busca.'
                   : 'Cadastre a primeira produção audiovisual da sua produtora.'}

@@ -59,7 +59,8 @@ export default function EquipmentSubstitutionModal({
                     key={eq.id}
                     style={[
                       styles.replacementItem,
-                      isSelected && styles.replacementItemSelected,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      isSelected && [styles.replacementItemSelected, isDark && { backgroundColor: '#1E3A8A44', borderColor: '#3B82F6' }],
                     ]}
                     onPress={() => setSelectedReplacementId(eq.id)}
                     accessibilityRole="radio"
@@ -69,7 +70,8 @@ export default function EquipmentSubstitutionModal({
                     <Text
                       style={[
                         styles.replacementItemText,
-                        isSelected && styles.replacementItemTextSelected,
+                        { color: colors.textPrimary },
+                        isSelected && [styles.replacementItemTextSelected, isDark && { color: '#93C5FD' }],
                       ]}
                     >
                       {eq.name} (S/N: {eq.serialNumber || 'N/A'})

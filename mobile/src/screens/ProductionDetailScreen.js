@@ -626,14 +626,16 @@ export default function ProductionDetailScreen({ navigation, route }) {
                   <View
                     style={[
                       styles.captacaoNotice,
-                      captureMetrics.allReady ? styles.captacaoReady : styles.captacaoPending,
+                      captureMetrics.allReady
+                        ? [styles.captacaoReady, isDark && { backgroundColor: '#065F4633', borderColor: '#059669' }]
+                        : [styles.captacaoPending, isDark && { backgroundColor: '#78350F33', borderColor: '#D97706' }],
                     ]}
                   >
-                    <Text style={styles.captacaoNoticeText}>
+                    <Text style={[styles.captacaoNoticeText, isDark && { color: captureMetrics.allReady ? '#6EE7B7' : '#FCD34D' }]}>
                       📦 Status de Retirada: {captureMetrics.checkedOut}/{captureMetrics.total} equipamentos retirados
                     </Text>
                     {!captureMetrics.allReady && (
-                      <Text style={styles.captacaoWarningSub}>
+                      <Text style={[styles.captacaoWarningSub, isDark && { color: '#FDE68A' }]}>
                         Todos os itens ativos devem ser retirados para liberar a conclusão desta etapa.
                       </Text>
                     )}
@@ -641,7 +643,7 @@ export default function ProductionDetailScreen({ navigation, route }) {
                 )}
 
                 {/* Botões de Ação Contextual da Etapa */}
-                <View style={styles.stageActionRow}>
+                <View style={[styles.stageActionRow, { borderTopColor: colors.border }]}>
                   {stage.status === 'PENDING' && (
                     <CustomButton
                       title="Iniciar Etapa"
@@ -665,7 +667,7 @@ export default function ProductionDetailScreen({ navigation, route }) {
 
                   {stage.status === 'COMPLETED' && (
                     <View style={styles.completedBadge}>
-                      <Text style={styles.completedText}>✓ Etapa Finalizada</Text>
+                      <Text style={[styles.completedText, isDark && { color: '#34D399' }]}>✓ Etapa Finalizada</Text>
                     </View>
                   )}
                 </View>
@@ -680,8 +682,8 @@ export default function ProductionDetailScreen({ navigation, route }) {
         <View style={styles.equipmentsContainer}>
           {equipments.length === 0 ? (
             <Card style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>Nenhum equipamento vinculado</Text>
-              <Text style={styles.emptySubtitle}>
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Nenhum equipamento vinculado</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
                 Esta produção não possui equipamentos registrados na lista de saída.
               </Text>
             </Card>
@@ -700,20 +702,20 @@ export default function ProductionDetailScreen({ navigation, route }) {
                 >
                   <View style={styles.equipmentCardHeader}>
                     <View style={styles.eqTitleCol}>
-                      <Text style={styles.eqName}>{eq.name || 'Equipamento'}</Text>
-                      <Text style={styles.eqSerial}>S/N: {eq.serialNumber || 'N/A'}</Text>
+                      <Text style={[styles.eqName, { color: colors.textPrimary }]}>{eq.name || 'Equipamento'}</Text>
+                      <Text style={[styles.eqSerial, { color: colors.textSecondary }]}>S/N: {eq.serialNumber || 'N/A'}</Text>
                     </View>
                     <StatusBadge status={pe.movementStatus} size="small" />
                   </View>
 
                   {/* Banner de Item Inativo / Substituído */}
                   {isSubstituted && (
-                    <View style={styles.substitutionBanner}>
-                      <Text style={styles.substitutionBannerTitle}>
+                    <View style={[styles.substitutionBanner, isDark && { backgroundColor: '#78350F33', borderColor: '#B45309', borderWidth: 1 }]}>
+                      <Text style={[styles.substitutionBannerTitle, isDark && { color: '#FCD34D' }]}>
                         🔄 Item Substituído pelo Gestor (Regra B13)
                       </Text>
                       {pe.substitutionReason ? (
-                        <Text style={styles.substitutionReasonText}>
+                        <Text style={[styles.substitutionReasonText, isDark && { color: '#FDE68A' }]}>
                           Motivo: {pe.substitutionReason}
                         </Text>
                       ) : null}
@@ -722,7 +724,7 @@ export default function ProductionDetailScreen({ navigation, route }) {
 
                   {/* Botões de Ação Operacional */}
                   {!isSubstituted && (
-                    <View style={styles.equipmentActionRow}>
+                    <View style={[styles.equipmentActionRow, { borderTopColor: colors.border }]}>
                       {pe.movementStatus === 'PENDING_CHECKOUT' && (
                         <CustomButton
                           title="Retirar (Checkout)"
@@ -743,7 +745,7 @@ export default function ProductionDetailScreen({ navigation, route }) {
                       {(pe.movementStatus === 'INSPECTION_FAILED' ||
                         pe.movementStatus === 'RETURNED_DAMAGED') && (
                         <View style={styles.dangerActionCol}>
-                          <Text style={styles.dangerAlertText}>
+                          <Text style={[styles.dangerAlertText, isDark && { color: '#FCA5A5' }]}>
                             ⚠️ Item avariado. Necessita substituição pelo gestor para manter o fluxo operacional.
                           </Text>
                           <CustomButton
@@ -755,7 +757,7 @@ export default function ProductionDetailScreen({ navigation, route }) {
                       )}
 
                       {pe.movementStatus === 'RETURNED_OK' && (
-                        <Text style={styles.returnedSuccessText}>
+                        <Text style={[styles.returnedSuccessText, isDark && { color: '#34D399' }]}>
                           ✅ Devolvido em perfeito estado ao acervo
                         </Text>
                       )}
