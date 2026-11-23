@@ -32,10 +32,15 @@ export class EquipmentReservationPolicyService {
     const qb = em
       .createQueryBuilder()
       .select('pe.equipment_id', 'equipmentId')
+      .addSelect('e.name', 'equipmentName')
+      .addSelect('e.serialNumber', 'equipmentSerialNumber')
       .addSelect('p.id', 'productionId')
       .addSelect('p.title', 'productionTitle')
+      .addSelect('p.scheduledAt', 'scheduledAt')
+      .addSelect('p.scheduledEndAt', 'scheduledEndAt')
       .from('production_equipments', 'pe')
       .innerJoin('productions', 'p', 'p.id = pe.production_id')
+      .innerJoin('equipments', 'e', 'e.id = pe.equipment_id')
       .where('pe.equipment_id IN (:...equipmentIds)', {
         equipmentIds: uniqueEquipmentIds,
       })
@@ -61,17 +66,30 @@ export class EquipmentReservationPolicyService {
 
     const conflicts = await qb.getRawMany<{
       equipmentId: string;
+      equipmentName?: string;
+      equipmentSerialNumber?: string;
       productionId: string;
       productionTitle: string;
+      scheduledAt?: string | Date;
+      scheduledEndAt?: string | Date;
     }>();
 
     if (conflicts.length > 0) {
       const conflictingIds = Array.from(
         new Set(conflicts.map((c) => c.equipmentId)),
       );
+      const friendlyItems = conflicts
+        .map((c) => {
+          const eqLabel = c.equipmentName || c.equipmentId;
+          return c.productionTitle
+            ? `${eqLabel} (reservado em "${c.productionTitle}")`
+            : eqLabel;
+        })
+        .join(', ');
+
       throw new ConflictException({
         code: 'EQUIPMENT_RESERVATION_CONFLICT',
-        message: `Conflito de reserva detectado para os equipamentos: ${conflictingIds.join(', ')}`,
+        message: `Conflito de horário: ${friendlyItems}`,
         conflictingEquipmentIds: conflictingIds,
         conflicts,
       });

@@ -14,6 +14,7 @@ import {
 import Card from '../components/Card';
 import CustomInput from '../components/CustomInput';
 import CustomButton from '../components/CustomButton';
+import ReservationConflictModal from '../components/ReservationConflictModal';
 import productionService from '../services/productionService';
 import equipmentService from '../services/equipmentService';
 import userService from '../services/userService';
@@ -69,6 +70,14 @@ export default function ProductionFormScreen({ navigation }) {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
+  // Estado do Popup Visual de Conflito de Reserva (Vermelho Ferrari)
+  const [conflictModalVisible, setConflictModalVisible] = useState(false);
+  const [conflictDetails, setConflictDetails] = useState({
+    conflicts: [],
+    conflictingEquipmentIds: [],
+    message: '',
+  });
+
   // Busca lista de funcionários / usuários
   useEffect(() => {
     async function fetchUsers() {
@@ -112,6 +121,34 @@ export default function ProductionFormScreen({ navigation }) {
     setSelectedEquipmentIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
+    // Remove o destaque de conflito do item caso o usuário interaja com ele
+    if (conflictDetails.conflictingEquipmentIds.includes(id)) {
+      setConflictDetails((prev) => ({
+        ...prev,
+        conflictingEquipmentIds: prev.conflictingEquipmentIds.filter(
+          (cId) => cId !== id,
+        ),
+        conflicts: prev.conflicts.filter((c) => c.equipmentId !== id),
+      }));
+    }
+  };
+
+  // Remove de uma só vez todos os equipamentos que deram conflito de horário
+  const handleRemoveConflictingEquipments = () => {
+    const idsToRemove = new Set(conflictDetails.conflictingEquipmentIds);
+    conflictDetails.conflicts.forEach((c) => {
+      if (c.equipmentId) idsToRemove.add(c.equipmentId);
+    });
+
+    setSelectedEquipmentIds((prev) =>
+      prev.filter((id) => !idsToRemove.has(id)),
+    );
+    setConflictModalVisible(false);
+    setConflictDetails({
+      conflicts: [],
+      conflictingEquipmentIds: [],
+      message: '',
+    });
   };
 
   // Alterna seleção de um funcionário responsável
@@ -229,7 +266,31 @@ export default function ProductionFormScreen({ navigation }) {
         ],
       );
     } catch (err) {
-      showAlert('Erro ao criar produção', err.message || 'Falha ao salvar a produção no servidor.');
+      const isReservationConflict =
+        err.status === 409 ||
+        err.data?.code === 'EQUIPMENT_RESERVATION_CONFLICT' ||
+        /conflito de (reserva|horário)/i.test(err.message || '');
+
+      if (isReservationConflict) {
+        const apiConflicts = Array.isArray(err.data?.conflicts)
+          ? err.data.conflicts
+          : [];
+        const apiConflictIds = Array.isArray(err.data?.conflictingEquipmentIds)
+          ? err.data.conflictingEquipmentIds
+          : apiConflicts.map((c) => c.equipmentId).filter(Boolean);
+
+        setConflictDetails({
+          conflicts: apiConflicts,
+          conflictingEquipmentIds: apiConflictIds,
+          message: err.message || 'Conflito de horário detectado.',
+        });
+        setConflictModalVisible(true);
+      } else {
+        showAlert(
+          'Erro ao criar produção',
+          err.message || 'Falha ao salvar a produção no servidor.',
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -513,6 +574,11 @@ export default function ProductionFormScreen({ navigation }) {
             <View style={styles.equipmentsList}>
               {filteredEquipments.map((eq) => {
                 const isSelected = selectedEquipmentIds.includes(eq.id);
+                const hasConflict =
+                  conflictDetails.conflictingEquipmentIds.includes(eq.id);
+                const conflictInfo = conflictDetails.conflicts.find(
+                  (c) => c.equipmentId === eq.id,
+                );
                 return (
                   <TouchableOpacity
                     key={eq.id}
@@ -520,6 +586,10 @@ export default function ProductionFormScreen({ navigation }) {
                       styles.equipmentRow,
                       { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
                       isSelected && [styles.equipmentRowSelected, isDark && { backgroundColor: '#1E3A8A33', borderColor: '#3B82F6' }],
+                      hasConflict && [
+                        styles.equipmentRowConflict,
+                        isDark && { backgroundColor: '#2A0804', borderColor: '#FF2800' },
+                      ],
                     ]}
                     onPress={() => toggleEquipmentSelection(eq.id)}
                     activeOpacity={0.7}
@@ -528,14 +598,20 @@ export default function ProductionFormScreen({ navigation }) {
                       style={[
                         styles.checkbox,
                         isSelected && styles.checkboxSelected,
+                        hasConflict && styles.checkboxConflict,
                       ]}
                     >
-                      {isSelected && <Text style={styles.checkMark}>✓</Text>}
+                      {isSelected && <Text style={styles.checkMark}>{hasConflict ? '!' : '✓'}</Text>}
                     </View>
 
                     <View style={styles.eqInfo}>
                       <Text style={[styles.eqName, { color: colors.textPrimary }]}>{eq.name}</Text>
                       <Text style={[styles.eqSerial, { color: colors.textSecondary }]}>S/N: {eq.serialNumber || 'N/A'}</Text>
+                      {hasConflict && (
+                        <Text style={styles.conflictInlineBadge}>
+                          ⚠️ Já reservado{conflictInfo?.productionTitle ? ` em "${conflictInfo.productionTitle}"` : ' neste horário'}
+                        </Text>
+                      )}
                     </View>
                   </TouchableOpacity>
                 );
@@ -552,6 +628,17 @@ export default function ProductionFormScreen({ navigation }) {
           style={styles.submitBtn}
         />
       </ScrollView>
+
+      {/* Popup Visual de Conflito de Reserva (Vermelho Ferrari) */}
+      <ReservationConflictModal
+        visible={conflictModalVisible}
+        onClose={() => setConflictModalVisible(false)}
+        conflicts={conflictDetails.conflicts}
+        conflictingEquipmentIds={conflictDetails.conflictingEquipmentIds}
+        equipmentsCatalog={equipments}
+        fallbackMessage={conflictDetails.message}
+        onRemoveConflicting={handleRemoveConflictingEquipments}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -727,6 +814,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderColor: '#3B82F6',
   },
+  equipmentRowConflict: {
+    backgroundColor: '#FFF0ED',
+    borderColor: '#FF2800',
+    borderWidth: 1.5,
+  },
   checkbox: {
     width: 22,
     height: 22,
@@ -740,6 +832,16 @@ const styles = StyleSheet.create({
   checkboxSelected: {
     backgroundColor: '#2563EB',
     borderColor: '#2563EB',
+  },
+  checkboxConflict: {
+    backgroundColor: '#FF2800',
+    borderColor: '#FF2800',
+  },
+  conflictInlineBadge: {
+    marginTop: 3,
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#FF2800',
   },
   checkMark: {
     color: '#FFFFFF',

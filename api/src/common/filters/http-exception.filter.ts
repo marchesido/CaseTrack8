@@ -30,6 +30,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let message: string | string[] = 'Erro interno no servidor';
     let errorType = 'InternalServerError';
+    let extraPayload: Record<string, unknown> = {};
 
     if (isHttpException) {
       errorType = exception.name;
@@ -37,10 +38,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = exceptionResponse;
       } else if (
         exceptionResponse &&
-        typeof exceptionResponse === 'object' &&
-        'message' in exceptionResponse
+        typeof exceptionResponse === 'object'
       ) {
-        message = (exceptionResponse as { message: string | string[] }).message;
+        const respObj = exceptionResponse as Record<string, unknown>;
+        if ('message' in respObj) {
+          message = respObj.message as string | string[];
+        }
+        const { statusCode: _sc, error: _err, message: _msg, ...rest } = respObj;
+        extraPayload = rest;
       }
     } else if (exception instanceof Error) {
       this.logger.error(
@@ -54,6 +59,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       statusCode: status,
       error: errorType,
       message,
+      ...extraPayload,
       timestamp: new Date().toISOString(),
       path: request.url,
       correlationId,
