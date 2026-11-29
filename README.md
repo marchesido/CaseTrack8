@@ -9,8 +9,10 @@
 
 O **CaseTrack** é uma plataforma para gestão de produtoras audiovisuais, locadoras de equipamentos e equipes técnicas. O sistema controla o inventário de equipamentos, agendamento de produções em 4 etapas (Captação, Edição, Backup e Upload), movimentações de retirada e devolução (`checkout`/`checkin`), registro de avarias com fotos, sincronização com Google Calendar e emissão de Termos de Responsabilidade em PDF.
 
-* **Autor:** Douglas Alexandre Marchesi
-* **Repositório:** [https://github.com/marchesido/CaseTrack8](https://github.com/marchesido/CaseTrack8)
+* **Nome Completo:** Douglas Alexandre Marchesi
+* **Link do GitHub:** [https://github.com/marchesido/CaseTrack8](https://github.com/marchesido/CaseTrack8)
+* **Link do Site / Ambiente:** Execução local via Docker Compose (`http://localhost` | Swagger: `http://localhost/api`)
+* **Quadro Jira (Tech Forge):** [https://marchesido.atlassian.net/jira/software/projects/SCRUM/boards/1](https://marchesido.atlassian.net/jira/software/projects/SCRUM/boards/1)
 
 ---
 
@@ -82,7 +84,7 @@ cp .env.example .env
 npm install
 npm run migration:run
 npm run seed
-npm run start:dev
+npm run dev
 ```
 * **Swagger UI:** `http://localhost/api` (via Nginx) ou `http://localhost:3000/api` (local).
 
